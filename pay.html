@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>EgPay — Checkout</title>
+  <link rel="stylesheet" href="./app.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="./index.html"><span class="brand-badge">₹</span>EgPay</a>
+      <span class="pill pill-paid">Secured Checkout</span>
+    </div>
+  </header>
+
+  <main class="container" style="max-width:540px;">
+    <div class="card" id="checkoutCard">
+      <div style="font-size:.85rem;color:var(--muted);">PAY TO</div>
+      <h2 style="margin:4px 0;" id="pBiz">Loading...</h2>
+      <div style="font-size:2.1rem;font-weight:800;color:var(--brand-dark);margin:10px 0;" id="pAmt">₹0</div>
+      <p id="pDesc" style="margin:0 0 8px;"></p>
+      <div style="font-size:.85rem;color:var(--muted);margin-bottom:16px;" id="pRef"></div>
+
+      <div class="grid-2" style="margin-bottom:14px;">
+        <a class="btn btn-primary" id="upiDefaultBtn">Pay via UPI App</a>
+        <button class="btn btn-outline" id="paidBtn" type="button">Mark Payment Received</button>
+      </div>
+      <button class="btn btn-danger" id="failBtn" style="width:100%;" type="button">Mark Failed / Declined</button>
+      <div id="statusBanner" style="margin-top:14px;"></div>
+    </div>
+  </main>
+
+  <script src="./crypto.js"></script>
+  <script src="./auth.js"></script>
+  <script src="./api.js"></script>
+  <script>
+    (async () => {
+      const params = new URLSearchParams(location.search);
+      const code = params.get('c') || '';
+      const enc = params.get('d') || '';
+      let data = await EgApi.getLinkByCode(code);
+
+      if (!data && enc) {
+        try { data = EgCrypto.decryptPayload(enc); } catch (_) {}
+      }
+      if (!data) {
+        checkoutCard.innerHTML = '<h3>Invalid or expired payment link</h3>';
+        return;
+      }
+
+      pBiz.textContent = data.business || 'Merchant';
+      pAmt.textContent = '₹' + Number(data.amount || 0).toLocaleString('en-IN');
+      pDesc.textContent = data.description || 'Payment Collection';
+      pRef.textContent = `Ref: ${data.reference || code} • UPI: ${data.upi || ''}`;
+
+      const upiUrl = `upi://pay?pa=${encodeURIComponent(data.upi || '')}&pn=${encodeURIComponent(data.business || 'EgPay')}&am=${encodeURIComponent(data.amount || '')}&cu=INR&tn=${encodeURIComponent(data.reference || code)}`;
+      upiDefaultBtn.href = upiUrl;
+
+      const renderStatus = (st) => {
+        statusBanner.innerHTML = `<span class="pill ${st === 'Paid' ? 'pill-paid' : st === 'Failed' ? 'pill-failed' : 'pill-pending'}">Status: ${st} (Merchant Confirmed)</span>`;
+      };
+      renderStatus(data.status || 'Pending');
+
+      paidBtn.onclick = async () => { await EgApi.updateStatus(code, 'Paid'); renderStatus('Paid'); };
+      failBtn.onclick = async () => { await EgApi.updateStatus(code, 'Failed'); renderStatus('Failed'); };
+    })();
+  </script>
+</body>
+</html>

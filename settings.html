@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>EgPay — Settings</title>
+  <link rel="stylesheet" href="./app.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="./dashboard.html"><span class="brand-badge">₹</span>EgPay</a>
+      <nav class="nav-links">
+        <a href="./dashboard.html">Dashboard</a>
+        <a href="./transactions.html">Transactions</a>
+        <a class="active" href="./settings.html">Settings</a>
+        <button class="btn btn-outline" id="logoutBtn" style="min-height:36px;padding:0 12px;">Sign out</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container" style="max-width:720px;">
+    <form class="card" id="settingsForm" style="margin-bottom:16px;">
+      <h2 style="margin-top:0;">Google Sheets & Encryption Settings</h2>
+      <div class="field">
+        <label>Deployment ID</label>
+        <input id="depId" readonly />
+      </div>
+      <div class="field">
+        <label>Google Apps Script Web App URL (/exec)</label>
+        <input id="sheetUrl" required placeholder="https://script.google.com/macros/s/.../exec" />
+      </div>
+      <div class="field">
+        <label>Link Payload Encryption Key</label>
+        <input id="encKey" required />
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <button class="btn btn-primary" type="submit">Save Settings</button>
+        <button class="btn btn-outline" id="pingBtn" type="button">Test Connection</button>
+        <button class="btn btn-outline" id="resetUrlBtn" type="button">Reset Default URL</button>
+      </div>
+      <div id="pingResult" style="margin-top:12px;font-size:.9rem;color:var(--muted);"></div>
+    </form>
+
+    <div class="card" id="profileCard">
+      <h2 style="margin-top:0;">Active Merchant Profile</h2>
+      <div id="profileInfo"></div>
+    </div>
+  </main>
+
+  <div class="toast" id="toast"></div>
+  <script src="./crypto.js"></script>
+  <script src="./auth.js"></script>
+  <script src="./api.js"></script>
+  <script>
+    const user = EgAuth.getSession();
+    const toast = (m) => { const t = document.getElementById('toast'); t.textContent = m; t.style.display = 'block'; setTimeout(() => t.style.display = 'none', 2400); };
+
+    logoutBtn.onclick = EgAuth.logout;
+    depId.value = EgApi.DEPLOYMENT_ID;
+    sheetUrl.value = EgApi.getSheetUrl();
+    encKey.value = EgCrypto.getKey();
+
+    if (user) {
+      profileInfo.innerHTML = `<p><strong>${user.business}</strong> (${user.name})<br>Phone: ${user.phone}<br>UPI: ${user.upi}</p>`;
+    } else {
+      profileInfo.innerHTML = '<p style="color:var(--muted);">Not signed in. <a href="./index.html">Go to Login</a></p>';
+    }
+
+    settingsForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      EgApi.setSheetUrl(sheetUrl.value);
+      EgCrypto.setKey(encKey.value);
+      toast('Settings saved');
+    });
+
+    resetUrlBtn.onclick = () => {
+      EgApi.setSheetUrl(EgApi.DEFAULT_SHEET_URL);
+      sheetUrl.value = EgApi.DEFAULT_SHEET_URL;
+      toast('Reset to connected deployment URL');
+    };
+
+    pingBtn.onclick = async () => {
+      pingResult.textContent = 'Testing connection...';
+      try {
+        const res = await EgApi.ping();
+        pingResult.textContent = res.ok ? `Connected: ${res.message || 'OK'}` : 'Connection returned non-OK response.';
+      } catch (err) {
+        pingResult.textContent = 'Ping failed (check that your Apps Script is deployed as Web App with access: Anyone).';
+      }
+    };
+  </script>
+</body>
+</html>
